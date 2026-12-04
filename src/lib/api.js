@@ -1,5 +1,5 @@
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "https://otpbackend-pearl.vercel.app/"
+  process.env.NEXT_PUBLIC_API_URL || "https://otp-backend-68gt.onrender.com/"
 ).replace(/\/+$/, "");
 
 const TOKEN_KEY = "crs_auth_token";
