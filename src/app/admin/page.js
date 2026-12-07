@@ -4,7 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { adminApi, customerApi, employeeApi } from "@/lib/api";
-import { exportCustomersToCsv, formatDate, STATUS_STYLES } from "@/lib/format";
+import {
+  exportCustomersToExcel,
+  formatDate,
+  STATUS_STYLES,
+} from "@/lib/format";
 import {
   ClipboardListIcon,
   DownloadIcon,
@@ -384,10 +388,13 @@ export default function AdminDashboardPage() {
         showToast("No customer records to export.", "error");
         return;
       }
-      exportCustomersToCsv(allCustomers, "all-registered-customers.csv");
-      showToast(`Exported ${allCustomers.length} customer records to CSV.`);
+      await exportCustomersToExcel(
+        allCustomers,
+        "all-registered-customers.xlsx",
+      );
+      showToast(`Exported ${allCustomers.length} customer records to Excel.`);
     } catch (err) {
-      showToast(err.message || "Failed to export CSV.", "error");
+      showToast(err.message || "Failed to export Excel.", "error");
     } finally {
       setExportingCsv(false);
     }
@@ -562,7 +569,7 @@ export default function AdminDashboardPage() {
                   className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed shadow-2xs"
                 >
                   <DownloadIcon className="w-4 h-4 text-slate-500" />
-                  {exportingCsv ? "Exporting..." : "Export CSV"}
+                  {exportingCsv ? "Exporting..." : "Export Excel"}
                 </button>
                 <button
                   type="button"
