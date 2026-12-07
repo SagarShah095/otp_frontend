@@ -167,6 +167,62 @@ export const employeeApi = {
 
 export const customerApi = {
   list: (params) => request(`/api/customers${buildQuery(params)}`),
+  listAll: async (params = {}) => {
+    const pageLimit = 100;
+    const firstRes = await customerApi.list({
+      ...params,
+      page: 1,
+      limit: pageLimit,
+    });
+
+    const allCustomers = [...(firstRes?.data || [])];
+    const limitUsed = firstRes?.pagination?.limit || pageLimit;
+    const total = firstRes?.pagination?.total ?? allCustomers.length;
+    const totalPages = Math.max(
+      firstRes?.pagination?.totalPages || 1,
+      Math.ceil(total / limitUsed) || 1,
+    );
+
+    if (totalPages > 1) {
+      const concurrency = 5;
+      for (
+        let startPage = 2;
+        startPage <= totalPages;
+        startPage += concurrency
+      ) {
+        const endPage = Math.min(startPage + concurrency - 1, totalPages);
+        const pageRequests = [];
+        for (let p = startPage; p <= endPage; p += 1) {
+          pageRequests.push(
+            customerApi.list({
+              ...params,
+              page: p,
+              limit: limitUsed,
+            }),
+          );
+        }
+        const pageResults = await Promise.all(pageRequests);
+        for (const pageRes of pageResults) {
+          if (Array.isArray(pageRes?.data)) {
+            allCustomers.push(...pageRes.data);
+          }
+        }
+      }
+    }
+
+    const seen = new Set();
+    const uniqueCustomers = [];
+    for (const item of allCustomers) {
+      const id = item?._id;
+      if (id) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+      }
+      uniqueCustomers.push(item);
+    }
+
+    return uniqueCustomers;
+  },
   stats: () => request("/api/customers/stats"),
   get: (id) => request(`/api/customers/${id}`),
   create: (data) =>

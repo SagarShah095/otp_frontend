@@ -65,13 +65,18 @@ export function formatDate(value) {
 }
 
 export const STATUS_STYLES = {
-  active: "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20",
+  active:
+    "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20",
   pending: "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20",
-  completed: "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20",
+  completed:
+    "bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20",
   inactive: "bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-500/20",
 };
 
-export function exportCustomersToCsv(customers, filename = "registered-customers.csv") {
+export function exportCustomersToCsv(
+  customers,
+  filename = "registered-customers.csv",
+) {
   const headers = [
     "Customer Name",
     "Contact Number",
@@ -110,10 +115,13 @@ export function exportCustomersToCsv(customers, filename = "registered-customers
     c.createdAt ? new Date(c.createdAt).toISOString() : "",
   ]);
 
-  const csvContent =
-    [headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n");
+  const csvContent = [headers, ...rows]
+    .map((row) => row.map(escapeCell).join(","))
+    .join("\r\n");
 
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob(["\uFEFF" + csvContent], {
+    type: "text/csv;charset=utf-8;",
+  });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

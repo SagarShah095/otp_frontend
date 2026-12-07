@@ -4,11 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { adminApi, customerApi, employeeApi } from "@/lib/api";
-import {
-  exportCustomersToCsv,
-  formatDate,
-  STATUS_STYLES,
-} from "@/lib/format";
+import { exportCustomersToCsv, formatDate, STATUS_STYLES } from "@/lib/format";
 import {
   ClipboardListIcon,
   DownloadIcon,
@@ -66,6 +62,7 @@ export default function AdminDashboardPage() {
   const [customerCreatedByFilter, setCustomerCreatedByFilter] = useState("");
   const [customerPage, setCustomerPage] = useState(1);
   const [customersLoading, setCustomersLoading] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   // Admins list state
   const [admins, setAdmins] = useState([]);
@@ -136,10 +133,10 @@ export default function AdminDashboardPage() {
       ]);
 
       setStats(
-        statsRes.data || { totalCustomers: 0, byStatus: {}, byEmployee: [] }
+        statsRes.data || { totalCustomers: 0, byStatus: {}, byEmployee: [] },
       );
       setTotalEmployeesCount(
-        empAllRes.pagination?.total ?? empAllRes.data?.length ?? 0
+        empAllRes.pagination?.total ?? empAllRes.data?.length ?? 0,
       );
       setActiveEmployeesCount(empActiveRes.pagination?.total ?? 0);
       setTotalAdminsCount(adminRes.pagination?.total ?? 0);
@@ -161,7 +158,7 @@ export default function AdminDashboardPage() {
       });
       setCustomers(res.data || []);
       setCustomerPagination(
-        res.pagination || { total: 0, page: 1, limit: 12, totalPages: 1 }
+        res.pagination || { total: 0, page: 1, limit: 12, totalPages: 1 },
       );
     } catch (err) {
       showToast(err.message || "Failed to load registered customers.", "error");
@@ -187,7 +184,7 @@ export default function AdminDashboardPage() {
       });
       setAdmins(res.data || []);
       setAdminPagination(
-        res.pagination || { total: 0, page: 1, limit: 20, totalPages: 1 }
+        res.pagination || { total: 0, page: 1, limit: 20, totalPages: 1 },
       );
     } catch (err) {
       showToast(err.message || "Failed to load admins.", "error");
@@ -203,11 +200,12 @@ export default function AdminDashboardPage() {
         page: employeePage,
         limit: 20,
         search: employeeSearch.trim() || undefined,
-        isActive: employeeActiveFilter !== "" ? employeeActiveFilter : undefined,
+        isActive:
+          employeeActiveFilter !== "" ? employeeActiveFilter : undefined,
       });
       setEmployees(res.data || []);
       setEmployeePagination(
-        res.pagination || { total: 0, page: 1, limit: 20, totalPages: 1 }
+        res.pagination || { total: 0, page: 1, limit: 20, totalPages: 1 },
       );
     } catch (err) {
       showToast(err.message || "Failed to load employees.", "error");
@@ -278,7 +276,7 @@ export default function AdminDashboardPage() {
       showToast(
         payload.withOtp
           ? "Customer registered and OTP verified successfully."
-          : "Customer registered successfully."
+          : "Customer registered successfully.",
       );
     }
     await Promise.all([fetchCustomers(), fetchSummary()]);
@@ -347,7 +345,7 @@ export default function AdminDashboardPage() {
         } catch (err) {
           showToast(
             err.message || `Failed to delete ${label.toLowerCase()}.`,
-            "error"
+            "error",
           );
         } finally {
           setConfirmLoading(false);
@@ -362,7 +360,7 @@ export default function AdminDashboardPage() {
     try {
       await api.update(targetUser._id, { isActive: !targetUser.isActive });
       showToast(
-        `${targetUser.name} marked as ${!targetUser.isActive ? "Active" : "Inactive"}.`
+        `${targetUser.name} marked as ${!targetUser.isActive ? "Active" : "Inactive"}.`,
       );
       await Promise.all([
         fetchSummary(),
@@ -374,22 +372,24 @@ export default function AdminDashboardPage() {
   };
 
   const handleExportCustomers = async () => {
+    if (exportingCsv) return;
+    setExportingCsv(true);
     try {
-      const res = await customerApi.list({
-        page: 1,
-        limit: 100,
+      const allCustomers = await customerApi.listAll({
         search: customerSearch.trim() || undefined,
         status: customerStatusFilter || undefined,
         createdBy: customerCreatedByFilter || undefined,
       });
-      if (!res.data || res.data.length === 0) {
+      if (allCustomers.length === 0) {
         showToast("No customer records to export.", "error");
         return;
       }
-      exportCustomersToCsv(res.data, "all-registered-customers.csv");
-      showToast(`Exported ${res.data.length} customer records to CSV.`);
+      exportCustomersToCsv(allCustomers, "all-registered-customers.csv");
+      showToast(`Exported ${allCustomers.length} customer records to CSV.`);
     } catch (err) {
       showToast(err.message || "Failed to export CSV.", "error");
+    } finally {
+      setExportingCsv(false);
     }
   };
 
@@ -558,10 +558,11 @@ export default function AdminDashboardPage() {
                 <button
                   type="button"
                   onClick={handleExportCustomers}
-                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-2xs"
+                  disabled={exportingCsv}
+                  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed shadow-2xs"
                 >
                   <DownloadIcon className="w-4 h-4 text-slate-500" />
-                  Export CSV
+                  {exportingCsv ? "Exporting..." : "Export CSV"}
                 </button>
                 <button
                   type="button"
@@ -817,7 +818,10 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {customersLoading ? (
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-slate-500">
+                      <td
+                        colSpan={7}
+                        className="py-12 text-center text-slate-500"
+                      >
                         Loading registered customer data...
                       </td>
                     </tr>
@@ -828,7 +832,8 @@ export default function AdminDashboardPage() {
                           No registered customer records found
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          Click &quot;Add Customer&quot; to register a new entry or adjust your search filters.
+                          Click &quot;Add Customer&quot; to register a new entry
+                          or adjust your search filters.
                         </p>
                       </td>
                     </tr>
@@ -863,7 +868,9 @@ export default function AdminDashboardPage() {
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-slate-700">
-                          {c.refName || <span className="text-slate-400">—</span>}
+                          {c.refName || (
+                            <span className="text-slate-400">—</span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4">
                           {c.village || c.city ? (
@@ -1083,13 +1090,19 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {adminsLoading ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-500">
+                      <td
+                        colSpan={6}
+                        className="py-12 text-center text-slate-500"
+                      >
                         Loading admins...
                       </td>
                     </tr>
                   ) : admins.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-500">
+                      <td
+                        colSpan={6}
+                        className="py-12 text-center text-slate-500"
+                      >
                         No admin accounts found.
                       </td>
                     </tr>
@@ -1120,13 +1133,17 @@ export default function AdminDashboardPage() {
                             {adm.email}
                           </td>
                           <td className="py-3.5 px-4 text-slate-700">
-                            {adm.phone || <span className="text-slate-400">—</span>}
+                            {adm.phone || (
+                              <span className="text-slate-400">—</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <button
                               type="button"
                               disabled={isSelf}
-                              onClick={() => handleToggleUserStatus(adm, "admin")}
+                              onClick={() =>
+                                handleToggleUserStatus(adm, "admin")
+                              }
                               title={
                                 isSelf
                                   ? "Cannot deactivate your own account"
@@ -1236,7 +1253,8 @@ export default function AdminDashboardPage() {
                 </div>
               ) : employees.length === 0 ? (
                 <div className="py-12 text-center text-sm text-slate-500">
-                  No employees found. Tap &quot;Create Employee&quot; to add one.
+                  No employees found. Tap &quot;Create Employee&quot; to add
+                  one.
                 </div>
               ) : (
                 employees.map((emp) => {
@@ -1260,7 +1278,9 @@ export default function AdminDashboardPage() {
 
                         <button
                           type="button"
-                          onClick={() => handleToggleUserStatus(emp, "employee")}
+                          onClick={() =>
+                            handleToggleUserStatus(emp, "employee")
+                          }
                           className={`shrink-0 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
                             emp.isActive
                               ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
@@ -1332,14 +1352,21 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {employeesLoading ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-500">
+                      <td
+                        colSpan={6}
+                        className="py-12 text-center text-slate-500"
+                      >
                         Loading employees...
                       </td>
                     </tr>
                   ) : employees.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-500">
-                        No employees found. Click &quot;Create Employee&quot; to add one.
+                      <td
+                        colSpan={6}
+                        className="py-12 text-center text-slate-500"
+                      >
+                        No employees found. Click &quot;Create Employee&quot; to
+                        add one.
                       </td>
                     </tr>
                   ) : (
@@ -1369,7 +1396,9 @@ export default function AdminDashboardPage() {
                             {emp.email}
                           </td>
                           <td className="py-3.5 px-4 text-slate-700">
-                            {emp.phone || <span className="text-slate-400">—</span>}
+                            {emp.phone || (
+                              <span className="text-slate-400">—</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <button
@@ -1388,7 +1417,9 @@ export default function AdminDashboardPage() {
                           <td className="py-3.5 px-4">
                             <button
                               type="button"
-                              onClick={() => handleToggleUserStatus(emp, "employee")}
+                              onClick={() =>
+                                handleToggleUserStatus(emp, "employee")
+                              }
                               className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium cursor-pointer hover:opacity-80 ${
                                 emp.isActive
                                   ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20"
@@ -1416,7 +1447,9 @@ export default function AdminDashboardPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => requestDeleteUser(emp, "employee")}
+                                onClick={() =>
+                                  requestDeleteUser(emp, "employee")
+                                }
                                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100"
                               >
                                 <TrashIcon className="w-3.5 h-3.5" />
@@ -1557,7 +1590,8 @@ function PaginationBar({ pagination, onPageChange }) {
     <div className="flex items-center justify-between border-t border-slate-100 px-4 sm:px-6 py-3.5 bg-slate-50/60 text-xs sm:text-sm">
       <p className="text-slate-600">
         Page{" "}
-        <span className="font-semibold text-slate-900">{pagination.page}</span> of{" "}
+        <span className="font-semibold text-slate-900">{pagination.page}</span>{" "}
+        of{" "}
         <span className="font-semibold text-slate-900">
           {pagination.totalPages}
         </span>{" "}

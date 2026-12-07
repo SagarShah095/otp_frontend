@@ -4,11 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { customerApi } from "@/lib/api";
-import {
-  exportCustomersToCsv,
-  formatDate,
-  STATUS_STYLES,
-} from "@/lib/format";
+import { exportCustomersToCsv, formatDate, STATUS_STYLES } from "@/lib/format";
 import {
   CheckCircleIcon,
   ClipboardListIcon,
@@ -47,6 +43,7 @@ export default function EmployeeDashboardPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [page, setPage] = useState(1);
   const [fetching, setFetching] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
 
   // Modals
   const [modalOpen, setModalOpen] = useState(false);
@@ -93,7 +90,7 @@ export default function EmployeeDashboardPage() {
       });
       setCustomers(res.data || []);
       setPagination(
-        res.pagination || { total: 0, page: 1, limit: 12, totalPages: 1 }
+        res.pagination || { total: 0, page: 1, limit: 12, totalPages: 1 },
       );
     } catch (err) {
       showToast(err.message || "Failed to load registered data.", "error");
@@ -133,7 +130,7 @@ export default function EmployeeDashboardPage() {
       showToast(
         payload.withOtp
           ? "Customer registered and OTP verified successfully."
-          : "Customer registered successfully."
+          : "Customer registered successfully.",
       );
     }
     await Promise.all([fetchCustomers(), fetchStats()]);
@@ -161,21 +158,23 @@ export default function EmployeeDashboardPage() {
   };
 
   const handleExportCsv = async () => {
+    if (exportingCsv) return;
+    setExportingCsv(true);
     try {
-      const res = await customerApi.list({
-        page: 1,
-        limit: 100,
+      const allCustomers = await customerApi.listAll({
         search: search.trim() || undefined,
         status: statusFilter || undefined,
       });
-      if (!res.data || res.data.length === 0) {
+      if (allCustomers.length === 0) {
         showToast("No registered records to export.", "error");
         return;
       }
-      exportCustomersToCsv(res.data, "my-registered-customers.csv");
-      showToast(`Exported ${res.data.length} records to CSV.`);
+      exportCustomersToCsv(allCustomers, "my-registered-customers.csv");
+      showToast(`Exported ${allCustomers.length} records to CSV.`);
     } catch (err) {
       showToast(err.message || "Failed to export CSV.", "error");
+    } finally {
+      setExportingCsv(false);
     }
   };
 
@@ -301,7 +300,8 @@ export default function EmployeeDashboardPage() {
               My Registered Customer Data
             </h2>
             <p className="text-xs text-slate-500">
-              Add customer name, contact number (With OTP or Without OTP), ref name, and village.
+              Add customer name, contact number (With OTP or Without OTP), ref
+              name, and village.
             </p>
           </div>
 
@@ -309,10 +309,11 @@ export default function EmployeeDashboardPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50"
+              disabled={exportingCsv}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 sm:py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <DownloadIcon className="w-4 h-4 text-slate-500" />
-              Export CSV
+              {exportingCsv ? "Exporting..." : "Export CSV"}
             </button>
 
             <button
@@ -390,7 +391,8 @@ export default function EmployeeDashboardPage() {
                   No registered customer entries yet
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Tap &quot;Add Customer&quot; to register a new customer with or without OTP.
+                  Tap &quot;Add Customer&quot; to register a new customer with
+                  or without OTP.
                 </p>
               </div>
             ) : (
@@ -509,7 +511,10 @@ export default function EmployeeDashboardPage() {
               <tbody className="divide-y divide-slate-100 text-sm">
                 {fetching ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-slate-500">
+                    <td
+                      colSpan={7}
+                      className="py-12 text-center text-slate-500"
+                    >
                       Loading your registered data...
                     </td>
                   </tr>
@@ -520,7 +525,8 @@ export default function EmployeeDashboardPage() {
                         No registered customer entries yet
                       </p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Click &quot;Add Customer&quot; to register a new customer with or without OTP.
+                        Click &quot;Add Customer&quot; to register a new
+                        customer with or without OTP.
                       </p>
                     </td>
                   </tr>
@@ -532,7 +538,9 @@ export default function EmployeeDashboardPage() {
                     >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <p className="font-semibold text-slate-900">{c.name}</p>
+                          <p className="font-semibold text-slate-900">
+                            {c.name}
+                          </p>
                           {c.otpVerified && (
                             <span className="inline-flex items-center rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                               OTP Verified
@@ -636,7 +644,9 @@ export default function EmployeeDashboardPage() {
                 <span className="font-semibold text-slate-900">
                   {pagination.totalPages}
                 </span>{" "}
-                <span className="hidden sm:inline">({pagination.total} total)</span>
+                <span className="hidden sm:inline">
+                  ({pagination.total} total)
+                </span>
               </p>
               <div className="flex items-center gap-2">
                 <button
